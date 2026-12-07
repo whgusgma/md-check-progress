@@ -68,6 +68,22 @@ The parser recognizes unordered and ordered task-list items, nested lists, and
 task lists inside blockquotes. The GFM parser ignores code and raw HTML blocks
 instead of counting checkbox-looking examples as tasks.
 
+## Benchmarking
+
+After installing the project dependencies, run the standard-library benchmark
+from the repository root:
+
+```console
+python -m benchmarks.benchmark_recursive_scan --files 1000 --tasks-per-file 100 --runs 3
+```
+
+The command generates a temporary, nested documentation tree and reports the
+Markdown file count, median scan time, peak Python-traced memory, Python version,
+platform, and CPU count as JSON. Fixture generation is excluded from the scan
+measurements, and the fixture is removed afterward. Traced memory measures
+Python allocations during a scan, not process RSS or the interpreter baseline.
+Use `--files`, `--tasks-per-file`, and `--runs` to adjust the workload.
+
 ## 한국어 CLI 예시
 
 디렉터리의 Markdown 파일을 재귀적으로 검사하려면 `--recursive`를 사용합니다.
