@@ -12,13 +12,19 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check documentation progress
         id: progress
-        uses: whgusgma/md-check-progress@main
+        # Replace with an available release tag or immutable commit SHA.
+        uses: whgusgma/md-check-progress@v0.2.0
         with:
           files: |
-            README.md
-          format: text
+            docs
+          recursive: true
+          excludes: |
+            docs/archive/**
+            docs/vendor/**
           summary: true
+          fail-under: 80
       - name: Show task totals
+        if: always()
         run: |
           echo "Completed: ${{ steps.progress.outputs.completed }}"
           echo "Total: ${{ steps.progress.outputs.total }}"

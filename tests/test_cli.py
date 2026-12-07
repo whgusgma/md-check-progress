@@ -64,6 +64,13 @@ class CliTests(unittest.TestCase):
         self.assertIn("-: 0/1 tasks complete (0%)", result.stdout)
         self.assertIn("Total: 1/2 tasks complete (50%)", result.stdout)
 
+    def test_version_works_without_file_arguments(self):
+        result = self.run_cli("--version")
+
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.strip(), "md-check-progress 0.2.0")
+        self.assertEqual(result.stderr, "")
+
     def test_json_output_and_fail_under_threshold(self):
         with tempfile.TemporaryDirectory() as directory:
             file_path = Path(directory) / "tasks.md"
@@ -72,9 +79,53 @@ class CliTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
         output = json.loads(result.stdout)
+        self.assertEqual(output["schema_version"], 1)
+        self.assertEqual(output["file_count"], 1)
+        self.assertEqual(output["empty_file_count"], 0)
         self.assertEqual(output["files"][0]["percentage"], 50)
         self.assertEqual(output["total"]["total"], 2)
         self.assertIn("below the required 75%", result.stderr)
+
+    def test_json_reports_files_without_tasks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            empty_path = Path(directory) / "empty.md"
+            empty_path.write_text("", encoding="utf-8")
+            tasks_path = Path(directory) / "tasks.md"
+            tasks_path.write_text("- [ ] Todo\n", encoding="utf-8")
+            result = self.run_cli("--format", "json", empty_path, tasks_path)
+
+        self.assertEqual(result.returncode, 0)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["file_count"], 2)
+        self.assertEqual(output["empty_file_count"], 1)
+        self.assertEqual(output["files"][0]["total"], 0)
+        self.assertEqual(output["total"]["total"], 1)
+
+    def test_progress_bar_is_opt_in_and_handles_zero_task_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            empty_path = Path(directory) / "empty.md"
+            empty_path.write_text("", encoding="utf-8")
+            task_path = Path(directory) / "tasks.md"
+            task_path.write_text("- [x] Done\n- [ ] Todo\n", encoding="utf-8")
+            default_result = self.run_cli(empty_path)
+            progress_result = self.run_cli("--progress-bar", task_path, empty_path)
+
+        self.assertEqual(default_result.stdout, f"{empty_path}: 0/0 tasks complete (0%)\n")
+        task_bar = "\u2588" * 5 + "\u2591" * 5
+        empty_bar = "\u2591" * 10
+        self.assertIn(
+            f"{task_path} [{task_bar}] 50% (1/2)",
+            progress_result.stdout,
+        )
+        self.assertIn(
+            f"{empty_path} [{empty_bar}] 0% (0/0)",
+            progress_result.stdout,
+        )
+        path_width = max(len(str(task_path)), len(str(empty_path)))
+        self.assertIn(
+            f"{'Total':<{path_width}} [{task_bar}] 50% (1/2)",
+            progress_result.stdout,
+        )
 
     def test_percentage_rounds_half_up(self):
         with tempfile.TemporaryDirectory() as directory:

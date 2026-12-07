@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Union
 
+from md_check_progress import __version__
 from md_check_progress.files import InputError, expand_inputs
 from md_check_progress.parser import count_tasks
 
@@ -44,6 +45,11 @@ def _as_dict(progress: Progress) -> dict[str, Union[int, str]]:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Report progress from Markdown task lists.")
     parser.add_argument(
+        "--version",
+        action="version",
+        version=f"md-check-progress {__version__}",
+    )
+    parser.add_argument(
         "files",
         nargs="+",
         metavar="FILE",
@@ -66,6 +72,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         choices=("text", "json"),
         default="text",
         help="output format (default: text)",
+    )
+    parser.add_argument(
+        "--progress-bar",
+        action="store_true",
+        help="show a compact progress bar for each file",
     )
     parser.add_argument(
         "--fail-under",
@@ -108,6 +119,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.format == "json":
         json.dump(
             {
+                "schema_version": 1,
+                "file_count": len(results),
+                "empty_file_count": sum(result.total == 0 for result in results),
                 "files": [_as_dict(result) for result in results],
                 "total": _as_dict(overall),
             },
@@ -116,15 +130,33 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         print()
     else:
+        path_width = max(len(result.path) for result in results)
         for result in results:
-            print(
-                f"{result.path}: {result.completed}/{result.total} tasks complete "
-                f"({result.percentage}%)"
-            )
+            if args.progress_bar:
+                filled = int(result.percentage / 10 + 0.5)
+                bar = "\u2588" * filled + "\u2591" * (10 - filled)
+                print(
+                    f"{result.path:<{path_width}} [{bar}] {result.percentage}% "
+                    f"({result.completed}/{result.total})"
+                )
+            else:
+                print(
+                    f"{result.path}: {result.completed}/{result.total} tasks complete "
+                    f"({result.percentage}%)"
+                )
         if len(results) > 1:
-            print(
-                f"Total: {overall.completed}/{overall.total} tasks complete ({overall.percentage}%)"
-            )
+            if args.progress_bar:
+                filled = int(overall.percentage / 10 + 0.5)
+                bar = "\u2588" * filled + "\u2591" * (10 - filled)
+                print(
+                    f"{'Total':<{path_width}} [{bar}] {overall.percentage}% "
+                    f"({overall.completed}/{overall.total})"
+                )
+            else:
+                print(
+                    f"Total: {overall.completed}/{overall.total} tasks complete "
+                    f"({overall.percentage}%)"
+                )
 
     if args.fail_under is not None and overall.percentage < args.fail_under:
         print(

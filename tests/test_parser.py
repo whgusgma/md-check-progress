@@ -17,3 +17,11 @@ class TaskListFixtureTests(unittest.TestCase):
             with self.subTest(fixture=name):
                 markdown = (FIXTURES / name).read_text(encoding="utf-8")
                 self.assertEqual(count_tasks(markdown), expected)
+
+    def test_nested_blockquotes_and_list_types(self):
+        markdown = "> 1. [x] First\n>    - [ ] Child\n> > - [X] Nested quote\n"
+        self.assertEqual(count_tasks(markdown), (2, 3))
+
+    def test_large_markdown(self):
+        markdown = "- [x] Complete\n" * 10_000
+        self.assertEqual(count_tasks(markdown), (10_000, 10_000))

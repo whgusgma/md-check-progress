@@ -8,13 +8,15 @@ changes.
 
 - Search existing issues and pull requests to avoid duplicate work.
 - For a large change, open an issue first to agree on the approach.
-- Keep the tool dependency-free unless a new dependency is discussed in an issue.
+- Keep runtime dependencies minimal. Discuss new dependencies in an issue before
+  introducing them.
 - Include a Markdown example when reporting parser behavior.
 
 ## Development setup
 
 Python 3.10 or later is required. Clone the repository, install the project
-and development tools, then run the checks from its root:
+and development tools, then run the checks from its root. Mistune is a runtime
+dependency; the `dev` extra installs the build and lint tools:
 
 ```console
 python -m pip install -e ".[dev]"
@@ -29,8 +31,7 @@ The CLI can also be run directly from the checkout:
 python -m md_check_progress path/to/file.md
 ```
 
-Add or update tests for behavior changes. Unit tests use the Python standard
-library; the GFM parser is a runtime dependency.
+Add or update tests for behavior changes. Unit tests use the Python standard library.
 
 ## Project structure
 
