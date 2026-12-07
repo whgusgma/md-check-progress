@@ -66,6 +66,36 @@ The parser recognizes unordered and ordered task-list items, nested lists, and
 task lists inside blockquotes. The GFM parser ignores code and raw HTML blocks
 instead of counting checkbox-looking examples as tasks.
 
+## 한국어 CLI 예시
+
+디렉터리의 Markdown 파일을 재귀적으로 검사하려면 `--recursive`를 사용합니다.
+`--exclude`를 반복해 검사에서 제외할 경로를 지정할 수 있습니다.
+
+```console
+md-check-progress --recursive docs --exclude 'docs/archive/**'
+```
+
+스크립트에서 사용하기 쉬운 JSON 형식으로 출력할 수 있습니다.
+
+```console
+md-check-progress --format json README.md
+```
+
+전체 진행률이 기준보다 낮으면 CI 명령을 실패시키도록 임계값을 설정할 수 있습니다.
+아래 예시는 전체 진행률이 80% 미만일 때 종료 코드 `1`을 반환합니다.
+
+```console
+md-check-progress --fail-under 80 README.md
+```
+
+경로가 없거나 잘못된 경우 명령은 오류를 표준 오류로 출력하고 종료 코드 `1`을
+반환합니다. 먼저 현재 작업 디렉터리와 파일 경로를 확인하세요.
+
+```console
+md-check-progress docs/missing.md
+md-check-progress: not a readable file or directory: docs/missing.md
+```
+
 ## GitHub Action
 
 The Composite Action runs the same CLI and exposes `completed`, `total`,
