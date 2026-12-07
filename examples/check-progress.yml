@@ -17,6 +17,7 @@ jobs:
           files: |
             README.md
           format: text
+          summary: true
       - name: Show task totals
         run: |
           echo "Completed: ${{ steps.progress.outputs.completed }}"
