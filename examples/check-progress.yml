@@ -12,8 +12,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check documentation progress
         id: progress
-        # Replace with an available release tag or immutable commit SHA.
-        uses: whgusgma/md-check-progress@v0.2.0
+        # Pre-release usage; pin a published version tag or commit SHA for production.
+        uses: whgusgma/md-check-progress@main
         with:
           files: |
             docs

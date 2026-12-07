@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,10 @@ class CountTasksTests(unittest.TestCase):
     def test_ignores_html_comments_and_counts_empty_tasks(self):
         markdown = "<!--\n- [x] hidden\n-->\n- [ ]\n"
         self.assertEqual(count_tasks(markdown), (0, 1))
+
+    def test_ignores_raw_html_blocks(self):
+        markdown = "<div>\n- [x] hidden\n</div>\n\n- [X] visible\n"
+        self.assertEqual(count_tasks(markdown), (1, 1))
 
     def test_ignores_tilde_fences(self):
         markdown = "~~~markdown\n- [x] example\n~~~\n- [ ] real task\n"
@@ -80,8 +85,18 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         output = json.loads(result.stdout)
         self.assertEqual(output["schema_version"], 1)
+        self.assertEqual(
+            set(output),
+            {"schema_version", "file_count", "empty_file_count", "files", "total"},
+        )
         self.assertEqual(output["file_count"], 1)
         self.assertEqual(output["empty_file_count"], 0)
+        self.assertEqual(
+            set(output["files"][0]), {"path", "completed", "total", "percentage"}
+        )
+        self.assertEqual(
+            set(output["total"]), {"path", "completed", "total", "percentage"}
+        )
         self.assertEqual(output["files"][0]["percentage"], 50)
         self.assertEqual(output["total"]["total"], 2)
         self.assertIn("below the required 75%", result.stderr)
@@ -107,25 +122,64 @@ class CliTests(unittest.TestCase):
             empty_path.write_text("", encoding="utf-8")
             task_path = Path(directory) / "tasks.md"
             task_path.write_text("- [x] Done\n- [ ] Todo\n", encoding="utf-8")
+            complete_path = Path(directory) / "complete.md"
+            complete_path.write_text("- [x] Done\n", encoding="utf-8")
             default_result = self.run_cli(empty_path)
-            progress_result = self.run_cli("--progress-bar", task_path, empty_path)
+            progress_result = self.run_cli(
+                "--progress-bar", task_path, empty_path, complete_path
+            )
 
         self.assertEqual(default_result.stdout, f"{empty_path}: 0/0 tasks complete (0%)\n")
-        task_bar = "\u2588" * 5 + "\u2591" * 5
-        empty_bar = "\u2591" * 10
+        self.assertEqual(default_result.stderr, "")
+        task_bar = "#####-----"
+        empty_bar = "----------"
+        complete_bar = "##########"
+        path_width = max(map(len, map(str, (task_path, empty_path, complete_path))))
         self.assertIn(
-            f"{task_path} [{task_bar}] 50% (1/2)",
+            f"{str(task_path):<{path_width}} [{task_bar}] 50% (1/2)",
             progress_result.stdout,
         )
         self.assertIn(
-            f"{empty_path} [{empty_bar}] 0% (0/0)",
+            f"{str(empty_path):<{path_width}} [{empty_bar}] 0% (0/0)",
             progress_result.stdout,
         )
-        path_width = max(len(str(task_path)), len(str(empty_path)))
         self.assertIn(
-            f"{'Total':<{path_width}} [{task_bar}] 50% (1/2)",
+            f"{str(complete_path):<{path_width}} [{complete_bar}] 100% (1/1)",
             progress_result.stdout,
         )
+        self.assertIn(
+            f"{'Total':<{path_width}} [#######---] 67% (2/3)",
+            progress_result.stdout,
+        )
+        self.assertEqual(progress_result.returncode, 0)
+        self.assertEqual(progress_result.stderr, "")
+
+    def test_progress_bar_uses_ascii_with_strict_ascii_stdout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.md"
+            file_path.write_text("- [x] Done\n", encoding="utf-8")
+            for io_encoding, text_encoding in (("ascii:strict", "ascii"), ("utf-8", "utf-8")):
+                with self.subTest(io_encoding=io_encoding):
+                    result = subprocess.run(
+                        [
+                            sys.executable,
+                            "-m",
+                            "md_check_progress",
+                            "--progress-bar",
+                            str(file_path),
+                        ],
+                        cwd=PROJECT_ROOT,
+                        capture_output=True,
+                        text=True,
+                        encoding=text_encoding,
+                        errors="strict",
+                        env={**os.environ, "PYTHONIOENCODING": io_encoding},
+                        check=False,
+                    )
+
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("[##########] 100% (1/1)", result.stdout)
+                    self.assertEqual(result.stderr, "")
 
     def test_percentage_rounds_half_up(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -135,6 +189,15 @@ class CliTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout)["total"]["percentage"], 13)
+
+    def test_invalid_fail_under_values_are_rejected(self):
+        for value in ("not-a-number", "-1", "101"):
+            with self.subTest(value=value):
+                result = self.run_cli("--fail-under", value, "README.md")
+
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("must be an integer from 0 to 100", result.stderr)
 
     def test_read_error_is_reported_without_partial_output(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -7,7 +7,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from md_check_progress.action import run_action
+from md_check_progress.action import _summary_markdown, run_action
 
 
 class CompositeActionTests(unittest.TestCase):
@@ -86,7 +86,7 @@ class CompositeActionTests(unittest.TestCase):
     def test_action_appends_opt_in_markdown_summary(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            first_path = root / "tasks|one.md"
+            first_path = root / "tasks-one.md"
             first_path.write_text("- [x] Done\n- [ ] Todo\n", encoding="utf-8")
             second_path = root / "tasks-two.md"
             second_path.write_text("- [x] Done\n", encoding="utf-8")
@@ -113,6 +113,19 @@ class CompositeActionTests(unittest.TestCase):
         self.assertIn(str(first_path).replace("|", r"\|") + " | 1/2 | 50% |", summary)
         self.assertIn(str(second_path) + " | 1/1 | 100% |", summary)
         self.assertIn("| **Total** | 2/3 | 67% |", summary)
+
+    def test_summary_markdown_escapes_pipes_in_paths(self):
+        report = {
+            "files": [
+                {"path": "docs/tasks|one.md", "completed": 1, "total": 2, "percentage": 50}
+            ],
+            "total": {"completed": 1, "total": 2, "percentage": 50},
+        }
+
+        summary = _summary_markdown(report)
+
+        self.assertIn(r"| docs/tasks\|one.md | 1/2 | 50% |", summary)
+        self.assertIn("| **Total** | 1/2 | 50% |", summary)
 
     def test_action_writes_summary_and_outputs_when_threshold_fails(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -168,6 +181,44 @@ class CompositeActionTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 2)
         self.assertIn("'summary' must be true or false", stderr.getvalue())
+
+    def test_action_rejects_empty_files_and_invalid_format(self):
+        cases = (
+            ({"INPUT_FILES": ""}, "files' must not be empty"),
+            ({"INPUT_FILES": "README.md", "INPUT_FORMAT": "xml"}, "'format' must be text or json"),
+        )
+        for overrides, message in cases:
+            with self.subTest(overrides=overrides):
+                environment = {
+                    "INPUT_FILES": "README.md",
+                    "INPUT_RECURSIVE": "false",
+                    "INPUT_EXCLUDES": "",
+                    "INPUT_FORMAT": "text",
+                    "INPUT_FAIL_UNDER": "",
+                    **overrides,
+                }
+                stderr = StringIO()
+                with patch.dict(os.environ, environment, clear=True), redirect_stderr(stderr):
+                    exit_code = run_action()
+
+                self.assertEqual(exit_code, 2)
+                self.assertIn(message, stderr.getvalue())
+
+    def test_action_requires_summary_environment_path_when_enabled(self):
+        stderr = StringIO()
+        environment = {
+            "INPUT_FILES": "README.md",
+            "INPUT_RECURSIVE": "false",
+            "INPUT_EXCLUDES": "",
+            "INPUT_FORMAT": "text",
+            "INPUT_FAIL_UNDER": "",
+            "INPUT_SUMMARY": "true",
+        }
+        with patch.dict(os.environ, environment, clear=True), redirect_stderr(stderr):
+            exit_code = run_action()
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("GITHUB_STEP_SUMMARY is not set", stderr.getvalue())
 
     def test_action_reports_summary_write_errors_without_traceback(self):
         with tempfile.TemporaryDirectory() as directory:

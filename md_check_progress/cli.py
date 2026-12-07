@@ -134,7 +134,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         for result in results:
             if args.progress_bar:
                 filled = int(result.percentage / 10 + 0.5)
-                bar = "\u2588" * filled + "\u2591" * (10 - filled)
+                bar = "#" * filled + "-" * (10 - filled)
                 print(
                     f"{result.path:<{path_width}} [{bar}] {result.percentage}% "
                     f"({result.completed}/{result.total})"
@@ -147,7 +147,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if len(results) > 1:
             if args.progress_bar:
                 filled = int(overall.percentage / 10 + 0.5)
-                bar = "\u2588" * filled + "\u2591" * (10 - filled)
+                bar = "#" * filled + "-" * (10 - filled)
                 print(
                     f"{'Total':<{path_width}} [{bar}] {overall.percentage}% "
                     f"({overall.completed}/{overall.total})"

@@ -55,6 +55,11 @@ class ExpandInputsTests(unittest.TestCase):
             with self.assertRaisesRegex(InputError, "no paths matched"):
                 expand_inputs([str(Path(directory) / "*.md")])
 
+    def test_empty_directory_is_an_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(InputError, "no Markdown files found"):
+                expand_inputs([directory], recursive=True)
+
     def test_unicode_filename_and_symlink_are_supported_and_deduplicated(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

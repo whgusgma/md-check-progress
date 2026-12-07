@@ -43,8 +43,8 @@ md-check-progress --progress-bar README.md docs/plan.md
 For example:
 
 ```text
-README.md [████░░░░░░] 40% (2/5)
-docs.md   [██████████] 100% (5/5)
+README.md [####------] 40% (2/5)
+docs.md   [##########] 100% (5/5)
 ```
 
 Scan a directory recursively (including `.md` and `.markdown` files) and
@@ -84,8 +84,9 @@ Set `summary: true` to append a per-file and aggregate table to the workflow
 run summary. A threshold failure still writes the outputs and requested
 summary before returning a failing status.
 
-For production, use a version tag rather than `@main` and update it deliberately
-when upgrading:
+No version tag or release is published yet. For pre-release use, reference
+`@main` as below, or pin a commit SHA; switch to a published version tag for
+production once one is available:
 
 ```yaml
 name: Markdown progress
@@ -102,7 +103,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check documentation progress
         id: progress
-        uses: whgusgma/md-check-progress@v0.2.0
+        uses: whgusgma/md-check-progress@main
         with:
           files: |
             docs
@@ -120,10 +121,8 @@ jobs:
           echo "Progress: ${{ steps.progress.outputs.percentage }}%"
 ```
 
-The example assumes the referenced version tag exists in the repository; use
-an available release tag or commit SHA until then. See
-[examples/check-progress.yml](examples/check-progress.yml) for the maintained
-workflow example.
+See [examples/check-progress.yml](examples/check-progress.yml) for the
+maintained workflow example.
 
 ## Development Story
 
