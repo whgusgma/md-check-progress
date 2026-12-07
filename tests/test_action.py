@@ -41,7 +41,9 @@ class CompositeActionTests(unittest.TestCase):
         self.assertEqual(report["total"]["percentage"], 50)
         self.assertIn("below the required 75%", stderr.getvalue())
         self.assertIn("percentage=50", outputs)
-        self.assertIn('"path":"' + str(markdown_path) + '"', outputs)
+        # The path is JSON-encoded inside the report, so compare the encoded form:
+        # backslashes on Windows must not break the assertion (issue #3).
+        self.assertIn('"path":' + json.dumps(str(markdown_path)), outputs)
 
     def test_action_rejects_stdin(self):
         stderr = StringIO()
