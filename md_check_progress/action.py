@@ -6,7 +6,7 @@ import os
 import sys
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Any, Optional, Sequence
 
 from md_check_progress.cli import main
 
@@ -46,6 +46,26 @@ def _action_arguments(
     return arguments
 
 
+def _summary_markdown(report: dict[str, Any]) -> str:
+    lines = [
+        "## Markdown task-list progress",
+        "",
+        "| File | Completed / total | Progress |",
+        "| --- | ---: | ---: |",
+    ]
+    for result in report["files"]:
+        path = str(result["path"]).replace("|", r"\|").replace("\r", " ").replace("\n", " ")
+        lines.append(
+            f"| {path} | {result['completed']}/{result['total']} | {result['percentage']}% |"
+        )
+
+    total = report["total"]
+    lines.append(
+        f"| **Total** | {total['completed']}/{total['total']} | {total['percentage']}% |"
+    )
+    return "\n".join(lines) + "\n"
+
+
 def run_action() -> int:
     files = [line for line in os.environ.get("INPUT_FILES", "").splitlines() if line.strip()]
     excludes = [line for line in os.environ.get("INPUT_EXCLUDES", "").splitlines() if line.strip()]
@@ -57,6 +77,15 @@ def run_action() -> int:
     )
     if arguments is None:
         return 2
+
+    summary_input = os.environ.get("INPUT_SUMMARY", "false").strip().lower()
+    if summary_input not in ("true", "false"):
+        print("md-check-progress: 'summary' must be true or false", file=sys.stderr)
+        return 2
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_input == "true" and not summary_path:
+        print("md-check-progress: GITHUB_STEP_SUMMARY is not set", file=sys.stderr)
+        return 1
 
     output_format = os.environ.get("INPUT_FORMAT", "text").strip() or "text"
     if output_format not in ("text", "json"):
@@ -84,6 +113,10 @@ def run_action() -> int:
     except json.JSONDecodeError as error:
         print(f"md-check-progress: could not read CLI report: {error}", file=sys.stderr)
         return 1
+
+    if summary_input == "true":
+        with Path(summary_path).open("a", encoding="utf-8") as summary_file:
+            summary_file.write(_summary_markdown(report))
 
     if output_format == "json":
         print(json.dumps(report, ensure_ascii=False))

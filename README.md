@@ -107,6 +107,11 @@ Its `files` and `excludes` inputs accept one path or glob per line; it does not
 read from standard input. The example uses `@main` until a versioned release is
 published; for production workflows, pin the Action to a release tag.
 
+Set `summary: true` in the Action's `with` block to append a Markdown table with
+per-file and aggregate progress to the workflow run summary. This is disabled
+by default, and the Action appends to `GITHUB_STEP_SUMMARY` so summaries from
+other steps are preserved.
+
 ## Contributing
 
 Bug reports, documentation fixes, and focused feature ideas are welcome. Please
