@@ -6,6 +6,8 @@ A small CLI for checking progress in GitHub Flavored Markdown (GFM) task lists.
 
 GitHub Flavored Markdown (GFM) 체크리스트의 진행률을 확인하는 CLI입니다.
 
+Development Note: This project is developed entirely on a smartphone while serving in the Republic of Korea Army.
+
 ## Install
 
 Python 3.10 or later is required.
