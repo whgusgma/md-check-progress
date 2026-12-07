@@ -115,8 +115,16 @@ def run_action() -> int:
         return 1
 
     if summary_input == "true":
-        with Path(summary_path).open("a", encoding="utf-8") as summary_file:
-            summary_file.write(_summary_markdown(report))
+        try:
+            with Path(summary_path).open("a", encoding="utf-8") as summary_file:
+                summary_file.write(_summary_markdown(report))
+        except OSError as error:
+            print(
+                f"md-check-progress: could not write workflow summary "
+                f"{summary_path}: {error}",
+                file=sys.stderr,
+            )
+            return 1
 
     if output_format == "json":
         print(json.dumps(report, ensure_ascii=False))
@@ -138,11 +146,18 @@ def run_action() -> int:
         print("md-check-progress: GITHUB_OUTPUT is not set", file=sys.stderr)
         return 1
     total = report["total"]
-    with Path(output_path).open("a", encoding="utf-8") as output_file:
-        output_file.write(f"completed={total['completed']}\n")
-        output_file.write(f"total={total['total']}\n")
-        output_file.write(f"percentage={total['percentage']}\n")
-        output_file.write(f"report={json.dumps(report, separators=(',', ':'))}\n")
+    try:
+        with Path(output_path).open("a", encoding="utf-8") as output_file:
+            output_file.write(f"completed={total['completed']}\n")
+            output_file.write(f"total={total['total']}\n")
+            output_file.write(f"percentage={total['percentage']}\n")
+            output_file.write(f"report={json.dumps(report, separators=(',', ':'))}\n")
+    except OSError as error:
+        print(
+            f"md-check-progress: could not write GitHub outputs {output_path}: {error}",
+            file=sys.stderr,
+        )
+        return 1
     return exit_code
 
 

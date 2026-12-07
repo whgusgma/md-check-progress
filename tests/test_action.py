@@ -114,6 +114,45 @@ class CompositeActionTests(unittest.TestCase):
         self.assertIn(str(second_path) + " | 1/1 | 100% |", summary)
         self.assertIn("| **Total** | 2/3 | 67% |", summary)
 
+    def test_action_writes_summary_and_outputs_when_threshold_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            docs = root / "docs"
+            docs.mkdir()
+            (docs / "tasks.md").write_text("- [ ] Todo\n", encoding="utf-8")
+            (docs / "excluded.md").write_text("- [x] Done\n", encoding="utf-8")
+            output_path = root / "github-output"
+            summary_path = root / "step-summary"
+            environment = {
+                "INPUT_FILES": str(docs),
+                "INPUT_RECURSIVE": "true",
+                "INPUT_EXCLUDES": "excluded.md",
+                "INPUT_FORMAT": "text",
+                "INPUT_FAIL_UNDER": "50",
+                "INPUT_SUMMARY": "true",
+                "GITHUB_OUTPUT": str(output_path),
+                "GITHUB_STEP_SUMMARY": str(summary_path),
+            }
+            stderr = StringIO()
+            stdout = StringIO()
+            with (
+                patch.dict(os.environ, environment),
+                redirect_stdout(stdout),
+                redirect_stderr(stderr),
+            ):
+                exit_code = run_action()
+
+            outputs = output_path.read_text(encoding="utf-8")
+            summary = summary_path.read_text(encoding="utf-8")
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("below the required 50%", stderr.getvalue())
+        self.assertIn("completed=0", outputs)
+        self.assertIn("total=1", outputs)
+        self.assertIn("percentage=0", outputs)
+        self.assertIn("tasks.md | 0/1 | 0% |", summary)
+        self.assertNotIn("excluded.md", summary)
+
     def test_action_rejects_invalid_summary_input(self):
         stderr = StringIO()
         environment = {
@@ -129,6 +168,59 @@ class CompositeActionTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 2)
         self.assertIn("'summary' must be true or false", stderr.getvalue())
+
+    def test_action_reports_summary_write_errors_without_traceback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            markdown_path = root / "tasks.md"
+            markdown_path.write_text("- [x] Done\n", encoding="utf-8")
+            output_path = root / "github-output"
+            environment = {
+                "INPUT_FILES": str(markdown_path),
+                "INPUT_RECURSIVE": "false",
+                "INPUT_EXCLUDES": "",
+                "INPUT_FORMAT": "text",
+                "INPUT_FAIL_UNDER": "",
+                "INPUT_SUMMARY": "true",
+                "GITHUB_OUTPUT": str(output_path),
+                "GITHUB_STEP_SUMMARY": str(root),
+            }
+            stderr = StringIO()
+            with (
+                patch.dict(os.environ, environment),
+                redirect_stdout(StringIO()),
+                redirect_stderr(stderr),
+            ):
+                exit_code = run_action()
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("could not write workflow summary", stderr.getvalue())
+        self.assertNotIn("Traceback", stderr.getvalue())
+
+    def test_action_reports_output_write_errors_without_traceback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            markdown_path = root / "tasks.md"
+            markdown_path.write_text("- [x] Done\n", encoding="utf-8")
+            environment = {
+                "INPUT_FILES": str(markdown_path),
+                "INPUT_RECURSIVE": "false",
+                "INPUT_EXCLUDES": "",
+                "INPUT_FORMAT": "text",
+                "INPUT_FAIL_UNDER": "",
+                "GITHUB_OUTPUT": str(root),
+            }
+            stderr = StringIO()
+            with (
+                patch.dict(os.environ, environment),
+                redirect_stdout(StringIO()),
+                redirect_stderr(stderr),
+            ):
+                exit_code = run_action()
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("could not write GitHub outputs", stderr.getvalue())
+        self.assertNotIn("Traceback", stderr.getvalue())
 
     def test_action_leaves_summary_untouched_by_default(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -55,6 +55,21 @@ class ExpandInputsTests(unittest.TestCase):
             with self.assertRaisesRegex(InputError, "no paths matched"):
                 expand_inputs([str(Path(directory) / "*.md")])
 
+    def test_unicode_filename_and_symlink_are_supported_and_deduplicated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            markdown_path = root / "進捗.md"
+            markdown_path.write_text("- [x] Done\n", encoding="utf-8")
+            symlink_path = root / "alias.md"
+            try:
+                symlink_path.symlink_to(markdown_path)
+            except (NotImplementedError, OSError):
+                self.skipTest("symbolic links are not available")
+
+            files = expand_inputs([str(markdown_path), str(symlink_path)], recursive=True)
+
+        self.assertEqual(files, [str(markdown_path)])
+
 
 if __name__ == "__main__":
     unittest.main()

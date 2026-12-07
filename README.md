@@ -2,135 +2,154 @@
 
 [![Tests](https://github.com/whgusgma/md-check-progress/actions/workflows/tests.yml/badge.svg)](https://github.com/whgusgma/md-check-progress/actions/workflows/tests.yml)
 
-A small CLI for checking progress in GitHub Flavored Markdown (GFM) task lists.
+[한국어 문서](README.ko.md)
 
-GitHub Flavored Markdown (GFM) 체크리스트의 진행률을 확인하는 CLI입니다.
+A lightweight CLI for tracking progress in GitHub Flavored Markdown (GFM)
+task lists.
 
-Development Note: This project is developed entirely on a smartphone while serving in the Republic of Korea Army.
+## Requirements and installation
 
-## Install
-
-Python 3.10 or later is required.
+Python 3.10 or later is required. Install from PyPI when the package is
+published:
 
 ```console
-python -m pip install .
+python -m pip install md-check-progress
 ```
 
-Or run it from a checkout without installing:
+Or install from a source checkout with `python -m pip install .`. Check the
+installed or checkout version with:
 
 ```console
-python -m md_check_progress README.md
+md-check-progress --version
 ```
 
 ## Usage
 
-Pass one or more Markdown files:
+Pass one or more Markdown files, or read a file from standard input:
 
 ```console
 md-check-progress README.md docs/plan.md
-```
-
-```text
-README.md: 2/5 tasks complete (40%)
-docs/plan.md: 3/3 tasks complete (100%)
-Total: 5/8 tasks complete (63%)
-```
-
-Directories require `--recursive`; recursive scans include `.md` and
-`.markdown` files and skip common generated directories such as `.git`,
-`.venv`, `build`, `dist`, and `node_modules`.
-Quote globs to let the tool expand them, and repeat `--exclude` to omit paths:
-
-```console
-md-check-progress --recursive docs --exclude 'docs/archive/**'
-md-check-progress 'docs/**/*.md'
-```
-
-Read from standard input with `-`:
-
-```console
 cat README.md | md-check-progress -
 ```
 
-Use JSON output for scripts, or fail a CI check when total progress is below a
-threshold:
+The default text output reports completed and total tasks per file and, when
+multiple files are checked, an aggregate. Add `--progress-bar` for compact,
+fixed-width bars that do not depend on terminal capabilities:
+
+```console
+md-check-progress --progress-bar README.md docs/plan.md
+```
+
+For example:
+
+```text
+README.md [████░░░░░░] 40% (2/5)
+docs.md   [██████████] 100% (5/5)
+```
+
+Scan a directory recursively (including `.md` and `.markdown` files) and
+exclude generated or archived content with repeatable glob patterns:
+
+```console
+md-check-progress --recursive docs --exclude 'docs/archive/**' --exclude 'docs/vendor/**'
+md-check-progress 'docs/**/*.md'
+```
+
+Use JSON output for scripts. Its stable top-level fields are `files` and
+`total`; `schema_version` is currently `1`, `file_count` counts included
+files, and `empty_file_count` counts files with no task-list items. Each file
+and the aggregate include `path`, `completed`, `total`, and rounded
+`percentage` values. Files with no tasks report `0/0` and `0%`.
 
 ```console
 md-check-progress --format json README.md
 md-check-progress --fail-under 80 README.md
 ```
 
-`--fail-under` accepts a percentage from 0 to 100 and returns exit status `1`
-when the combined progress is lower. Read errors are reported to standard error
-and also return `1`. A file with no tasks reports `0/0` and `0%`.
+`--fail-under` accepts an integer percentage from 0 to 100 and returns exit
+status `1` when aggregate progress is below that threshold. Input/read errors
+also return `1`; invalid command-line arguments return `2`. JSON output keeps
+the same shape when a threshold fails.
 
-The parser recognizes unordered and ordered task-list items, nested lists, and
-task lists inside blockquotes. The GFM parser ignores code and raw HTML blocks
-instead of counting checkbox-looking examples as tasks.
+The parser recognizes checked and unchecked ordered and unordered task lists,
+including nested lists and task lists inside blockquotes. It ignores
+checkbox-like examples in fenced code and raw HTML blocks.
 
-## Benchmarking
+## GitHub Actions
 
-After installing the project dependencies, run the standard-library benchmark
-from the repository root:
+The Composite Action accepts one file, glob, or directory per line in `files`;
+set `recursive: true` to scan directories and provide one exclusion per line.
+It preserves its `completed`, `total`, `percentage`, and JSON `report` outputs.
+Set `summary: true` to append a per-file and aggregate table to the workflow
+run summary. A threshold failure still writes the outputs and requested
+summary before returning a failing status.
+
+For production, use a version tag rather than `@main` and update it deliberately
+when upgrading:
+
+```yaml
+name: Markdown progress
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  progress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check documentation progress
+        id: progress
+        uses: whgusgma/md-check-progress@v0.2.0
+        with:
+          files: |
+            docs
+          recursive: true
+          excludes: |
+            docs/archive/**
+            docs/vendor/**
+          summary: true
+          fail-under: 80
+      - name: Show progress outputs
+        if: always()
+        run: |
+          echo "Completed: ${{ steps.progress.outputs.completed }}"
+          echo "Total: ${{ steps.progress.outputs.total }}"
+          echo "Progress: ${{ steps.progress.outputs.percentage }}%"
+```
+
+The example assumes the referenced version tag exists in the repository; use
+an available release tag or commit SHA until then. See
+[examples/check-progress.yml](examples/check-progress.yml) for the maintained
+workflow example.
+
+## Development Story
+
+This project is developed entirely on an Android smartphone using Termux while
+serving in the Republic of Korea Army.
+
+## Contributing and license
+
+Bug reports, documentation fixes, and focused feature ideas are welcome. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
+See the [roadmap](ROADMAP.md), [community standards](CODE_OF_CONDUCT.md), and
+[security policy](SECURITY.md) for more information.
+
+Released under the [MIT License](LICENSE).
+
+## Benchmark
+
+Run the standard-library benchmark from the repository root after installing
+the project:
 
 ```console
 python -m benchmarks.benchmark_recursive_scan --files 1000 --tasks-per-file 100 --runs 3
 ```
 
-The command generates a temporary, nested documentation tree and reports the
-Markdown file count, median scan time, peak Python-traced memory, Python version,
-platform, and CPU count as JSON. Fixture generation is excluded from the scan
-measurements, and the fixture is removed afterward. Traced memory measures
-Python allocations during a scan, not process RSS or the interpreter baseline.
-Use `--files`, `--tasks-per-file`, and `--runs` to adjust the workload.
-
-## 한국어 CLI 예시
-
-디렉터리의 Markdown 파일을 재귀적으로 검사하려면 `--recursive`를 사용합니다.
-`--exclude`를 반복해 검사에서 제외할 경로를 지정할 수 있습니다.
-
-```console
-md-check-progress --recursive docs --exclude 'docs/archive/**'
-```
-
-스크립트에서 사용하기 쉬운 JSON 형식으로 출력할 수 있습니다.
-
-```console
-md-check-progress --format json README.md
-```
-
-전체 진행률이 기준보다 낮으면 CI 명령을 실패시키도록 임계값을 설정할 수 있습니다.
-아래 예시는 전체 진행률이 80% 미만일 때 종료 코드 `1`을 반환합니다.
-
-```console
-md-check-progress --fail-under 80 README.md
-```
-
-경로가 없거나 잘못된 경우 명령은 오류를 표준 오류로 출력하고 종료 코드 `1`을
-반환합니다. 먼저 현재 작업 디렉터리와 파일 경로를 확인하세요.
-
-```console
-md-check-progress docs/missing.md
-md-check-progress: not a readable file or directory: docs/missing.md
-```
-
-## GitHub Action
-
-The Composite Action runs the same CLI and exposes `completed`, `total`,
-`percentage`, and a JSON `report` as step outputs. See
-[examples/check-progress.yml](examples/check-progress.yml) for a workflow.
-Its `files` and `excludes` inputs accept one path or glob per line; it does not
-read from standard input. The example uses `@main` until a versioned release is
-published; for production workflows, pin the Action to a release tag.
-
-Set `summary: true` in the Action's `with` block to append a Markdown table with
-per-file and aggregate progress to the workflow run summary. This is disabled
-by default, and the Action appends to `GITHUB_STEP_SUMMARY` so summaries from
-other steps are preserved.
-
-## Contributing
-
-Bug reports, documentation fixes, and focused feature ideas are welcome. Please
-read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
-See the [roadmap](ROADMAP.md), [community standards](CODE_OF_CONDUCT.md), and
-[security policy](SECURITY.md) for more information.
+It generates a temporary nested documentation tree and reports file count,
+median scan time, peak Python-traced memory, Python version, platform, and CPU
+count. Fixture generation is excluded from scan measurements and the fixture
+is removed afterward. Traced memory measures Python allocations during a scan,
+not process RSS or the interpreter baseline.
