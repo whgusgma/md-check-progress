@@ -37,6 +37,9 @@ cat README.md | md-check-progress -
 md-check-progress --progress-bar README.md docs/plan.md
 ```
 
+진행 막대는 Windows 기본 콘솔 인코딩에서도 동작하도록 ASCII 문자(`#`, `-`)를
+사용합니다.
+
 `--recursive`로 디렉터리의 `.md`, `.markdown` 파일을 재귀적으로 검사하고,
 반복 가능한 `--exclude` 글롭으로 특정 경로를 제외할 수 있습니다.
 
